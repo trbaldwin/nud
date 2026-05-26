@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Crop Art Direction</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background: #f5f5f3;
+      color: #1a1a1a;
+      padding: 2rem;
+    }
+    h1 { font-size: 1.25rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 0.25rem; }
+    .intro { color: #555; font-size: 0.875rem; margin-bottom: 2rem; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 2rem; }
+    .card { background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .card-label { padding: 0.75rem 1rem; font-size: 0.8rem; color: #555; border-bottom: 1px solid #eee; }
+    .crop-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      cursor: grab;
+      background: #e8e6e3;
+    }
+    .crop-frame:active { cursor: grabbing; }
+    .crop-frame img {
+      position: absolute;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .card-controls {
+      padding: 0.5rem 1rem;
+      border-top: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .card-controls label { font-size: 0.75rem; color: #555; flex-shrink: 0; }
+    .card-controls input[type="range"] { flex: 1; accent-color: #1a1a1a; }
+    .card-controls .zoom-val { font-size: 0.75rem; color: #555; width: 3em; text-align: right; }
+    .card-value {
+      padding: 0.5rem 1rem 0.75rem;
+      border-top: 1px solid #eee;
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card-value code {
+      background: #f0f0ee;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-family: monospace;
+      user-select: all;
+    }
+    button {
+      font-family: inherit;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.35rem 0.75rem;
+      border: 1.5px solid #1a1a1a;
+      background: none;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    button:hover { background: #1a1a1a; color: #fff; }
+    #output-box {
+      margin-top: 2rem;
+      background: #fff;
+      border-radius: 8px;
+      padding: 1rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      display: none;
+    }
+    #output-box h2 { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.5rem; }
+    #output-box pre {
+      background: #f0f0ee;
+      padding: 1rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      user-select: all;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Crop Art Direction</h1>
+<p class="intro">Drag to reposition, scroll or use the slider to zoom. Copy the values when you're done.</p>
+
+<div class="cards" id="cards"></div>
+
+<div id="output-box">
+  <h2>All values</h2>
+  <pre id="output-pre"></pre>
+</div>
+
+<script>
+const images = [
+  { src: '/images/ConsoleTable_003_smallcopy.png', name: 'ConsoleTable_003_smallcopy.png' },
+  { src: '/images/ConsoleTable_007_smallcopy.jpeg', name: 'ConsoleTable_007_smallcopy.jpeg' },
+  { src: '/images/ConsoleTable_013_smallcopy.png', name: 'ConsoleTable_013_smallcopy.png' },
+  { src: '/images/UtilityBench1_sml.jpeg', name: 'UtilityBench1_sml.jpeg' },
+  { src: '/images/UtilityBenchEnd_sml.jpeg', name: 'UtilityBenchEnd_sml.jpeg' },
+  { src: '/images/UtilityBenchTenons_sml.jpeg', name: 'UtilityBenchTenons_sml.jpeg' },
+  { src: '/images/UtilityBenchTenons2_sml.jpeg', name: 'UtilityBenchTenons2_sml.jpeg' },
+  { src: '/images/monolith5.png', name: 'monolith5.png' },
+  { src: '/images/monolith-chairs.png', name: 'monolith-chairs.png' },
+  { src: '/images/monolith6.png', name: 'monolith6.png' },
+];
+
+const cardsEl = document.getElementById('cards');
+const editors = [];
+
+images.forEach(({ src, name }) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="card-label">${name}</div>
+    <div class="crop-frame"><img src="${src}" draggable="false" /></div>
+    <div class="card-controls">
+      <label>Zoom</label>
+      <input type="range" class="zoom-slider" min="100" max="300" value="100" step="1" />
+      <span class="zoom-val">1.0x</span>
+    </div>
+    <div class="card-value">
+      <code class="css-val"></code>
+      <button onclick="resetCard(this)">Reset</button>
+    </div>
+  `;
+  cardsEl.appendChild(card);
+
+  const frame = card.querySelector('.crop-frame');
+  const img = card.querySelector('img');
+  const slider = card.querySelector('.zoom-slider');
+  const zoomLabel = card.querySelector('.zoom-val');
+  const cssVal = card.querySelector('.css-val');
+
+  const st = {
+    natW: 0, natH: 0,
+    baseScale: 1,
+    zoom: 1,
+    ox: 0, oy: 0,
+    dragging: false, mx0: 0, my0: 0, ox0: 0, oy0: 0,
+  };
+
+  img.onload = () => {
+    st.natW = img.naturalWidth;
+    st.natH = img.naturalHeight;
+    fitAndCenter(st, frame);
+    render(st, img, frame, cssVal, zoomLabel);
+  };
+
+  frame.addEventListener('pointerdown', e => {
+    st.dragging = true;
+    st.mx0 = e.clientX; st.my0 = e.clientY;
+    st.ox0 = st.ox; st.oy0 = st.oy;
+    frame.setPointerCapture(e.pointerId);
+  });
+  frame.addEventListener('pointermove', e => {
+    if (!st.dragging) return;
+    st.ox = st.ox0 + (e.clientX - st.mx0);
+    st.oy = st.oy0 + (e.clientY - st.my0);
+    clampOffset(st, frame);
+    render(st, img, frame, cssVal, zoomLabel);
+  });
+  frame.addEventListener('pointerup', () => { st.dragging = false; updateOutput(); });
+
+  frame.addEventListener('wheel', e => {
+    e.preventDefault();
+    const step = e.deltaY > 0 ? -3 : 3;
+    const val = Math.max(100, Math.min(300, parseInt(slider.value) + step));
+    slider.value = val;
+    applyZoom(st, val, frame);
+    render(st, img, frame, cssVal, zoomLabel);
+  }, { passive: false });
+
+  slider.addEventListener('input', () => {
+    applyZoom(st, parseInt(slider.value), frame);
+    render(st, img, frame, cssVal, zoomLabel);
+  });
+  slider.addEventListener('change', updateOutput);
+
+  editors.push({ st, img, frame, slider, zoomLabel, cssVal, name });
+});
+
+function fitAndCenter(st, frame) {
+  const fw = frame.offsetWidth;
+  const shorter = Math.min(st.natW, st.natH);
+  st.baseScale = fw / shorter;
+  st.zoom = 1;
+  const w = st.natW * st.baseScale;
+  const h = st.natH * st.baseScale;
+  st.ox = (fw - w) / 2;
+  st.oy = (fw - h) / 2;
+}
+
+function applyZoom(st, sliderVal, frame) {
+  const fw = frame.offsetWidth;
+  const cx = fw / 2, cy = fw / 2;
+  const prevScale = st.baseScale * st.zoom;
+  st.zoom = sliderVal / 100;
+  const newScale = st.baseScale * st.zoom;
+  st.ox = cx - (cx - st.ox) * (newScale / prevScale);
+  st.oy = cy - (cy - st.oy) * (newScale / prevScale);
+  clampOffset(st, frame);
+}
+
+function clampOffset(st, frame) {
+  const fw = frame.offsetWidth;
+  const scale = st.baseScale * st.zoom;
+  const w = st.natW * scale;
+  const h = st.natH * scale;
+  if (w >= fw) { st.ox = Math.min(0, Math.max(fw - w, st.ox)); }
+  else { st.ox = (fw - w) / 2; }
+  if (h >= fw) { st.oy = Math.min(0, Math.max(fw - h, st.oy)); }
+  else { st.oy = (fw - h) / 2; }
+}
+
+function render(st, img, frame, cssVal, zoomLabel) {
+  const scale = st.baseScale * st.zoom;
+  img.style.width  = (st.natW * scale) + 'px';
+  img.style.height = (st.natH * scale) + 'px';
+  img.style.left = st.ox + 'px';
+  img.style.top  = st.oy + 'px';
+  zoomLabel.textContent = st.zoom.toFixed(1) + 'x';
+
+  const fw = frame.offsetWidth;
+  const w = st.natW * scale;
+  const h = st.natH * scale;
+  const px = w > fw ? Math.round(-st.ox / (w - fw) * 100) : 50;
+  const py = h > fw ? Math.round(-st.oy / (h - fw) * 100) : 50;
+  const zoomPct = Math.round(st.zoom * 100);
+  cssVal.textContent = `object-position: ${px}% ${py}%; /* zoom: ${zoomPct}% */`;
+}
+
+function resetCard(btn) {
+  const card = btn.closest('.card');
+  const idx = [...cardsEl.children].indexOf(card);
+  const ed = editors[idx];
+  ed.slider.value = 100;
+  fitAndCenter(ed.st, ed.frame);
+  render(ed.st, ed.img, ed.frame, ed.cssVal, ed.zoomLabel);
+  updateOutput();
+}
+
+function updateOutput() {
+  const box = document.getElementById('output-box');
+  const pre = document.getElementById('output-pre');
+  box.style.display = 'block';
+  pre.textContent = editors.map(e => {
+    return e.cssVal.textContent.replace('/* ', '// ').replace(' */', '').padStart(0) + '  // ' + e.name;
+  }).join('\n');
+}
+</script>
+</body>
+</html>

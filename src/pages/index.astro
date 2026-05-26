@@ -1,0 +1,33 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ProjectCard from "../components/ProjectCard.astro";
+
+const projects = [
+  { title: "Utility bench", image: "/images/UtilityBench.webp", href: "/projects/utility-bench" },
+  { title: "End-grain console table", image: "/images/console-table.webp", href: "/projects/end-grain-console-table" },
+  { title: "Monolith Dining Set", image: "/images/monolith-dining-set.webp", href: "/projects/monolith-dining-set" },
+  { title: "Vacanseat concept chair", image: "/images/vacanseat.webp", href: "/projects/vacanseat" },
+];
+---
+
+<BaseLayout>
+  <section class="hero">
+    <h1>New Utility Design Committee</h1>
+    <p>Let's work together</p>
+    <a href="/contact" class="cta-link">Get in touch</a>
+  </section>
+
+  <section class="projects">
+    <h2>Latest projects</h2>
+    <p style="max-width: 700px; color: var(--color-text-muted); margin-bottom: var(--space-md);">
+      Our latest prototype designs are shown below. These pieces were designed
+      and made under the expert tutelage of Jane Cleal and Justin Williams
+      during a year-long course at Williams &amp; Cleal furniture school.
+    </p>
+    <div class="project-grid">
+      {projects.map((project) => (
+        <ProjectCard title={project.title} image={project.image} href={project.href} />
+      ))}
+    </div>
+  </section>
+</BaseLayout>
